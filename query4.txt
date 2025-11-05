@@ -1,0 +1,573 @@
+db.books.insertMany([
+  { "_id": "Book1", "title": "The Alchemist", "author": "Paulo Coelho", "genre": "Fiction", "publishedYear": 1988 },
+  { "_id": "Book2", "title": "Clean Code", "author": "Robert C. Martin", "genre": "Programming", "publishedYear": 2008 },
+  { "_id": "Book3", "title": "1984", "author": "George Orwell", "genre": "Dystopian", "publishedYear": 1949 },
+  { "_id": "Book4", "title": "Atomic Habits", "author": "James Clear", "genre": "Self-help", "publishedYear": 2018 },
+  { "_id": "Book5", "title": "The Pragmatic Programmer", "author": "Andy Hunt", "genre": "Programming", "publishedYear": 1999 }
+]);
+{
+  acknowledged: true,
+  insertedIds: {
+    '0': 'Book1',
+    '1': 'Book2',
+    '2': 'Book3',
+    '3': 'Book4',
+    '4': 'Book5'
+  }
+}
+db.borrowers.insertMany([
+  { "_id": "User1", "name": "Alice", "email": "alice@example.com", "membershipDate": ISODate("2023-01-15") },
+  { "_id": "User2", "name": "Bob", "email": "bob@example.com", "membershipDate": ISODate("2023-02-10") },
+  { "_id": "User3", "name": "Charlie", "email": "charlie@example.com", "membershipDate": ISODate("2023-03-05") },
+  { "_id": "User4", "name": "David", "email": "david@example.com", "membershipDate": ISODate("2023-04-12") }
+]);
+{
+  acknowledged: true,
+  insertedIds: {
+    '0': 'User1',
+    '1': 'User2',
+    '2': 'User3',
+    '3': 'User4'
+  }
+}
+db.loans.insertMany([
+  { "_id": "Loan1", "bookId": "Book1", "borrowerId": "User1", "loanDate": ISODate("2023-05-01"), "returnDate": ISODate("2023-05-15"), "status": "Returned" },
+  { "_id": "Loan2", "bookId": "Book2", "borrowerId": "User1", "loanDate": ISODate("2023-05-20"), "returnDate": null, "status": "Borrowed" },
+  { "_id": "Loan3", "bookId": "Book3", "borrowerId": "User2", "loanDate": ISODate("2023-04-10"), "returnDate": ISODate("2023-04-25"), "status": "Returned" },
+  { "_id": "Loan4", "bookId": "Book2", "borrowerId": "User3", "loanDate": ISODate("2023-05-05"), "returnDate": null, "status": "Borrowed" },
+  { "_id": "Loan5", "bookId": "Book4", "borrowerId": "User1", "loanDate": ISODate("2023-03-01"), "returnDate": ISODate("2023-03-10"), "status": "Returned" },
+  { "_id": "Loan6", "bookId": "Book1", "borrowerId": "User4", "loanDate": ISODate("2023-05-01"), "returnDate": ISODate("2023-05-15"), "status": "Returned" },
+  { "_id": "Loan7", "bookId": "Book5", "borrowerId": "User3", "loanDate": ISODate("2023-06-01"), "returnDate": null, "status": "Borrowed" },
+  { "_id": "Loan8", "bookId": "Book2", "borrowerId": "User1", "loanDate": ISODate("2023-06-15"), "returnDate": null, "status": "Borrowed" },
+  { "_id": "Loan9", "bookId": "Book2", "borrowerId": "User1", "loanDate": ISODate("2023-07-01"), "returnDate": null, "status": "Borrowed" }
+]);
+{
+  acknowledged: true,
+  insertedIds: {
+    '0': 'Loan1',
+    '1': 'Loan2',
+    '2': 'Loan3',
+    '3': 'Loan4',
+    '4': 'Loan5',
+    '5': 'Loan6',
+    '6': 'Loan7',
+    '7': 'Loan8',
+    '8': 'Loan9'
+  }
+}
+db.loans.aggregate([
+  {
+    $lookup: {
+      from: "books",
+      localField: "bookId",
+      foreignField: "_id",
+      as: "bookDetails"
+    }
+  },
+  {
+    $unwind: "$bookDetails"
+  },
+  {
+    $group: {
+      _id: "$borrowerId",
+      borrowedBooks: { $push: "$bookDetails.title" }
+    }
+  }
+])
+{
+  _id: 'User1',
+  borrowedBooks: [
+    'The Alchemist',
+    'Clean Code',
+    'Atomic Habits',
+    'Clean Code',
+    'Clean Code'
+  ]
+}
+{
+  _id: 'User2',
+  borrowedBooks: [
+    '1984'
+  ]
+}
+{
+  _id: 'User3',
+  borrowedBooks: [
+    'Clean Code',
+    'The Pragmatic Programmer'
+  ]
+}
+{
+  _id: 'User4',
+  borrowedBooks: [
+    'The Alchemist'
+  ]
+}
+db.loans.aggregate([
+  {
+    $group: {
+      _id: "$bookId",
+      borrowCount: { $count: {} }
+    }
+  },
+  {
+    $sort: { borrowCount: -1 }
+  },
+  {
+    $limit: 3
+  },
+  {
+    $lookup: {
+      from: "books",
+      localField: "_id",
+      foreignField: "_id",
+      as: "bookInfo"
+    }
+  },
+  {
+    $unwind: "$bookInfo"
+  },
+  {
+    $project: {
+      _id: 0,
+      title: "$bookInfo.title",
+      borrowCount: 1
+    }
+  }
+])
+{
+  borrowCount: 4,
+  title: 'Clean Code'
+}
+{
+  borrowCount: 2,
+  title: 'The Alchemist'
+}
+{
+  borrowCount: 1,
+  title: 'Atomic Habits'
+}
+db.loans.aggregate([
+  {
+    $match: { borrowerId: "User1" }
+  },
+  {
+    $lookup: {
+      from: "books",
+      localField: "bookId",
+      foreignField: "_id",
+      as: "bookDetails"
+    }
+  },
+  {
+    $unwind: "$bookDetails"
+  },
+  {
+    $project: {
+      _id: 0,
+      loanId: "$_id",
+      title: "$bookDetails.title",
+      loanDate: 1,
+      status: 1
+    }
+  },
+  {
+    $sort: { loanDate: -1 }
+  }
+])
+{
+  loanDate: 2023-07-01T00:00:00.000Z,
+  status: 'Borrowed',
+  loanId: 'Loan9',
+  title: 'Clean Code'
+}
+{
+  loanDate: 2023-06-15T00:00:00.000Z,
+  status: 'Borrowed',
+  loanId: 'Loan8',
+  title: 'Clean Code'
+}
+{
+  loanDate: 2023-05-20T00:00:00.000Z,
+  status: 'Borrowed',
+  loanId: 'Loan2',
+  title: 'Clean Code'
+}
+{
+  loanDate: 2023-05-01T00:00:00.000Z,
+  status: 'Returned',
+  loanId: 'Loan1',
+  title: 'The Alchemist'
+}
+{
+  loanDate: 2023-03-01T00:00:00.000Z,
+  status: 'Returned',
+  loanId: 'Loan5',
+  title: 'Atomic Habits'
+}
+db.loans.aggregate([
+  {
+    $group: {
+      _id: "$borrowerId",
+      totalBorrowed: { $count: {} }
+    }
+  },
+  {
+    $match: { totalBorrowed: { $gt: 2 } }
+  }
+])
+{
+  _id: 'User1',
+  totalBorrowed: 5
+}
+db.loans.aggregate([
+  {
+    $group: {
+      _id: "$borrowerId",
+      totalBorrowed: { $count: {} }
+    }
+  },
+  {
+    $match: { totalBorrowed: { $gt: 2 } }
+  }
+])
+{
+  _id: 'User1',
+  totalBorrowed: 5
+}
+db.loans.aggregate([
+  {
+    $lookup: {
+      from: "books",
+      localField: "bookId",
+      foreignField: "_id",
+      as: "bookDetails"
+    }
+  },
+  {
+    $unwind: "$bookDetails"
+  },
+  {
+    $lookup: {
+      from: "borrowers",
+      localField: "borrowerId",
+      foreignField: "_id",
+      as: "borrowerDetails"
+    }
+  },
+  {
+    $unwind: "$borrowerDetails"
+  },
+  {
+    $project: {
+      _id: 0,
+      loanId: "$_id",
+      borrowerName: "$borrowerDetails.name",
+      bookTitle: "$bookDetails.title",
+      loanDate: 1,
+      status: 1
+    }
+  }
+])
+{
+  loanDate: 2023-05-01T00:00:00.000Z,
+  status: 'Returned',
+  loanId: 'Loan1',
+  borrowerName: 'Alice',
+  bookTitle: 'The Alchemist'
+}
+{
+  loanDate: 2023-05-20T00:00:00.000Z,
+  status: 'Borrowed',
+  loanId: 'Loan2',
+  borrowerName: 'Alice',
+  bookTitle: 'Clean Code'
+}
+{
+  loanDate: 2023-04-10T00:00:00.000Z,
+  status: 'Returned',
+  loanId: 'Loan3',
+  borrowerName: 'Bob',
+  bookTitle: '1984'
+}
+{
+  loanDate: 2023-05-05T00:00:00.000Z,
+  status: 'Borrowed',
+  loanId: 'Loan4',
+  borrowerName: 'Charlie',
+  bookTitle: 'Clean Code'
+}
+{
+  loanDate: 2023-03-01T00:00:00.000Z,
+  status: 'Returned',
+  loanId: 'Loan5',
+  borrowerName: 'Alice',
+  bookTitle: 'Atomic Habits'
+}
+{
+  loanDate: 2023-05-01T00:00:00.000Z,
+  status: 'Returned',
+  loanId: 'Loan6',
+  borrowerName: 'David',
+  bookTitle: 'The Alchemist'
+}
+{
+  loanDate: 2023-06-01T00:00:00.000Z,
+  status: 'Borrowed',
+  loanId: 'Loan7',
+  borrowerName: 'Charlie',
+  bookTitle: 'The Pragmatic Programmer'
+}
+{
+  loanDate: 2023-06-15T00:00:00.000Z,
+  status: 'Borrowed',
+  loanId: 'Loan8',
+  borrowerName: 'Alice',
+  bookTitle: 'Clean Code'
+}
+{
+  loanDate: 2023-07-01T00:00:00.000Z,
+  status: 'Borrowed',
+  loanId: 'Loan9',
+  borrowerName: 'Alice',
+  bookTitle: 'Clean Code'
+}
+db.loans.aggregate([
+  {
+    $lookup: {
+      from: "books",
+      localField: "bookId",
+      foreignField: "_id",
+      as: "bookDetails"
+    }
+  },
+  {
+    $unwind: "$bookDetails"
+  },
+  {
+    $group: {
+      _id: "$bookDetails.genre",
+      totalBorrows: { $count: {} }
+    }
+  }
+])
+{
+  _id: 'Self-help',
+  totalBorrows: 1
+}
+{
+  _id: 'Fiction',
+  totalBorrows: 2
+}
+{
+  _id: 'Dystopian',
+  totalBorrows: 1
+}
+{
+  _id: 'Programming',
+  totalBorrows: 5
+}
+db.loans.aggregate([
+  {
+    $match: { status: "Borrowed" }
+  },
+  {
+    $lookup: {
+      from: "books",
+      localField: "bookId",
+      foreignField: "_id",
+      as: "bookDetails"
+    }
+  },
+  {
+    $unwind: "$bookDetails"
+  },
+  {
+    $lookup: {
+      from: "borrowers",
+      localField: "borrowerId",
+      foreignField: "_id",
+      as: "borrowerDetails"
+    }
+  },
+  {
+    $unwind: "$borrowerDetails"
+  },
+  {
+    $project: {
+      _id: 0,
+      borrowerName: "$borrowerDetails.name",
+      bookTitle: "$bookDetails.title",
+      loanDate: 1
+    }
+  }
+])
+{
+  loanDate: 2023-05-20T00:00:00.000Z,
+  borrowerName: 'Alice',
+  bookTitle: 'Clean Code'
+}
+{
+  loanDate: 2023-05-05T00:00:00.000Z,
+  borrowerName: 'Charlie',
+  bookTitle: 'Clean Code'
+}
+{
+  loanDate: 2023-06-01T00:00:00.000Z,
+  borrowerName: 'Charlie',
+  bookTitle: 'The Pragmatic Programmer'
+}
+{
+  loanDate: 2023-06-15T00:00:00.000Z,
+  borrowerName: 'Alice',
+  bookTitle: 'Clean Code'
+}
+{
+  loanDate: 2023-07-01T00:00:00.000Z,
+  borrowerName: 'Alice',
+  bookTitle: 'Clean Code'
+}
+db.loans.aggregate([
+  {
+    $match: { status: "Returned" }
+  },
+  {
+    $group: {
+      _id: "$borrowerId",
+      returnedCount: { $count: {} }
+    }
+  },
+  {
+    $lookup: {
+      from: "borrowers",
+      localField: "_id",
+      foreignField: "_id",
+      as: "borrowerDetails"
+    }
+  },
+  {
+    $unwind: "$borrowerDetails"
+  },
+  {
+    $project: {
+      _id: 0,
+      borrowerName: "$borrowerDetails.name",
+      returnedCount: 1
+    }
+  }
+])
+{
+  returnedCount: 1,
+  borrowerName: 'Bob'
+}
+{
+  returnedCount: 2,
+  borrowerName: 'Alice'
+}
+{
+  returnedCount: 1,
+  borrowerName: 'David'
+}
+db.loans.aggregate([
+  {
+    $lookup: {
+      from: "books",
+      localField: "bookId",
+      foreignField: "_id",
+      as: "bookDetails"
+    }
+  },
+  {
+    $unwind: "$bookDetails"
+  },
+  {
+    $group: {
+      _id: "$borrowerId",
+      uniqueGenres: { $addToSet: "$bookDetails.genre" }
+    }
+  },
+  {
+    // Hint: Use $size to filter by the number of unique genres
+    $match: {
+      $expr: { $gt: [{ $size: "$uniqueGenres" }, 1] }
+    }
+  },
+  {
+    $lookup: {
+      from: "borrowers",
+      localField: "_id",
+      foreignField: "_id",
+      as: "borrowerDetails"
+    }
+  },
+  {
+    $unwind: "$borrowerDetails"
+  },
+  {
+    $project: {
+      _id: 0,
+      borrowerName: "$borrowerDetails.name",
+      genreCount: { $size: "$uniqueGenres" },
+      uniqueGenres: 1
+    }
+  }
+])
+{
+  uniqueGenres: [
+    'Fiction',
+    'Self-help',
+    'Programming'
+  ],
+  borrowerName: 'Alice',
+  genreCount: 3
+}
+db.loans.aggregate([
+  {
+    $group: {
+      _id: "$borrowerId",
+      totalBorrowCount: { $count: {} }
+    }
+  },
+  {
+    $lookup: {
+      from: "borrowers",
+      localField: "_id",
+      foreignField: "_id",
+      as: "borrowerDetails"
+    }
+  },
+  {
+    $unwind: "$borrowerDetails"
+  },
+  {
+    $project: {
+      _id: 0,
+      borrowerId: "$_id",
+      borrowerName: "$borrowerDetails.name",
+      totalBorrowCount: 1
+    }
+  },
+  {
+    $sort: { totalBorrowCount: -1 }
+  }
+])
+{
+  totalBorrowCount: 5,
+  borrowerId: 'User1',
+  borrowerName: 'Alice'
+}
+{
+  totalBorrowCount: 2,
+  borrowerId: 'User3',
+  borrowerName: 'Charlie'
+}
+{
+  totalBorrowCount: 1,
+  borrowerId: 'User2',
+  borrowerName: 'Bob'
+}
+{
+  totalBorrowCount: 1,
+  borrowerId: 'User4',
+  borrowerName: 'David'
+}
